@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>OMR — Minimal & Elegant</title>
+  <style>
+    :root{
+      --bg:#f5f7fb; --card:#ffffff; --muted:#6b7280; --accent:#0f172a; --primary:#184e77; --success:#16a34a; --danger:#ef4444;
+      --radius:12px; --gap:12px; --shadow:0 6px 20px rgba(11,23,39,0.06);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial;background:var(--bg);color:#0b1220;padding:28px}
+    .wrap{max-width:1100px;margin:0 auto}
+
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    h1{margin:0;font-size:20px;color:var(--accent)}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    .controls{display:flex;flex-wrap:wrap;gap:10px;background:var(--card);padding:14px;border-radius:var(--radius);box-shadow:var(--shadow);align-items:center}
+    .controls label{font-size:13px;color:var(--muted);display:flex;flex-direction:column}
+    .controls input[type=number], .controls input[type=text]{padding:8px;border-radius:8px;border:1px solid #e6eef7;background:#fbfdff}
+    .controls .actions{margin-left:auto;display:flex;gap:8px}
+
+    button{border:0;padding:8px 12px;border-radius:10px;background:var(--primary);color:#fff;cursor:pointer}
+    button.ghost{background:transparent;color:var(--primary);border:1px solid rgba(24,78,119,0.08)}
+    button.secondary{background:#64748b}
+
+    .main{display:grid;grid-template-columns:1fr 320px;gap:16px;margin-top:16px}
+
+    .sheet{background:var(--card);padding:14px;border-radius:var(--radius);box-shadow:var(--shadow);max-height:68vh;overflow:auto}
+    .row{display:flex;align-items:center;gap:12px;padding:8px;border-bottom:1px solid #f3f6fb}
+    .row:last-child{border-bottom:0}
+    .qnum{width:56px;font-weight:600;color:#0b1220}
+    .bubbles{display:flex;gap:10px}
+    .bubble{width:34px;height:34px;border-radius:50%;border:2px solid #dbeafe;display:grid;place-items:center;cursor:pointer;background:transparent;color:var(--muted)}
+    .bubble.filled{background:var(--primary);color:#fff;border-color:var(--primary);box-shadow:0 3px 8px rgba(24,78,119,0.12)}
+
+    .correct-answer{margin-left:auto;font-size:13px;color:var(--success);font-weight:600}
+    .correct-answer.unattempted{color:#0f172a;font-weight:500}
+
+    /* sidebar */
+    .side{background:var(--card);padding:14px;border-radius:var(--radius);box-shadow:var(--shadow)}
+    .side h3{margin:0 0 8px 0;font-size:15px}
+    .small{font-size:13px;color:var(--muted)}
+
+    .result-card{margin-top:12px;padding:12px;border-radius:10px;background:linear-gradient(180deg,#ffffff,#fbfeff);border:1px solid #eef7fb}
+    .result-row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #f1f5f9}
+    .result-row:last-child{border-bottom:0}
+    .badges{display:flex;gap:8px;margin-top:8px}
+    .badge{padding:6px 8px;border-radius:8px;background:#f8fafc;color:var(--muted);font-size:13px}
+
+    .wrong-list{margin-top:8px;font-size:13px;color:var(--danger)}
+
+    .chat-actions{display:flex;gap:8px;margin-top:10px}
+    .chat-actions button{padding:6px 8px;border-radius:8px;background:transparent;border:1px solid rgba(24,78,119,0.08);color:var(--primary);cursor:pointer}
+
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+
+    @media (max-width:960px){.main{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>OMR — Minimal & Elegant</h1>
+        <p class="lead">Generate, mark and export OMR sheets. Clean minimal look with focused controls.</p>
+      </div>
+    </header>
+
+    <div class="controls">
+      <label>Start from
+        <input id="startNum" type="number" min="1" value="1">
+      </label>
+
+      <label>Questions
+        <input id="qCount" type="number" min="1" value="180">
+      </label>
+
+      <label>Options per Q
+        <input id="optCount" type="number" min="2" max="6" value="4">
+      </label>
+
+      <label>File name
+        <input id="fileName" type="text" placeholder="omr_answers">
+      </label>
+
+      <div class="actions">
+        <button id="generate">Generate</button>
+        <button id="clear" class="ghost">Clear</button>
+        <button id="export" class="ghost">Export CSV</button>
+        <button id="print" class="ghost">Print</button>
+      </div>
+
+      <div style="flex-basis:100%"></div>
+
+      <div style="display:flex;align-items:center;gap:8px">
+        <input id="answerKey" type="text" placeholder="Answer key (comma-separated)" style="width:320px;padding:8px;border-radius:8px;border:1px solid #eef6fb">
+        <button id="grade">Grade</button>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="sheet" id="sheet"></div>
+
+      <aside class="side">
+        <h3>Quick actions</h3>
+        <div class="small">Use the buttons above to generate, clear, grade or export. Wrong answers highlighted in red; correct in green.</div>
+
+        <div class="result-card" id="resultCard" style="display:none">
+          <div class="result-row"><strong>Total</strong><span id="resTotal">0</span></div>
+          <div class="result-row"><strong>Correct</strong><span id="resCorrect">0 (+0)</span></div>
+          <div class="result-row"><strong>Wrong</strong><span id="resWrong">0 (-0)</span></div>
+          <div class="result-row"><strong>Unattempted</strong><span id="resUnattempted">0</span></div>
+          <div class="result-row"><strong>Final Score</strong><span id="resScore">0 / 0</span></div>
+
+          <div id="resWrongList" class="wrong-list" style="display:none"></div>
+
+        </div>
+
+        <div style="height:12px"></div>
+        <div class="small">Aesthetic tweaks: softer colors, rounded controls, compact spacing — minimal and focused.</div>
+
+        <!-- restored ChatGPT helper buttons -->
+        <div class="chat-actions">
+          <button id="copyPromptBtn" title="Copy helper prompt to clipboard">Copy Prompt</button>
+          <button id="openChatBtn" title="Open ChatGPT (prompt copied)">Open ChatGPT</button>
+        </div>
+
+      </aside>
+    </div>
+
+    <footer>Made for quick grading — tell me if you'd like different colors or a printable compact layout.</footer>
+  </div>
+
+  <script>
+    // DOM refs
+    const sheet = document.getElementById('sheet');
+    const startNumInput = document.getElementById('startNum');
+    const qCountInput = document.getElementById('qCount');
+    const optCountInput = document.getElementById('optCount');
+    const fileNameInput = document.getElementById('fileName');
+    const generateBtn = document.getElementById('generate');
+    const clearBtn = document.getElementById('clear');
+    const exportBtn = document.getElementById('export');
+    const printBtn = document.getElementById('print');
+    const answerKeyInput = document.getElementById('answerKey');
+    const gradeBtn = document.getElementById('grade');
+
+    const resultCard = document.getElementById('resultCard');
+    const resTotal = document.getElementById('resTotal');
+    const resCorrect = document.getElementById('resCorrect');
+    const resWrong = document.getElementById('resWrong');
+    const resUnattempted = document.getElementById('resUnattempted');
+    const resScore = document.getElementById('resScore');
+    const resWrongList = document.getElementById('resWrongList');
+
+    const copyPromptBtn = document.getElementById('copyPromptBtn');
+    const openChatBtn = document.getElementById('openChatBtn');
+
+    // Suggested prompt — users can paste this into ChatGPT. {START} is placeholder
+    function buildSuggestedPrompt(){
+      const start = String(startNumInput.value || 1);
+      const limit = String(qCountInput.value || 180);
+      return `Please convert my uploaded answer key PDF into a comma-separated numeric format suitable for this OMR website.\n\nDetails:\n- Answers are written as: 1. (2)  2. (3)  3. (1) ...\n- Output only numeric options separated by commas.\n- The first question number is ${start}.\n- Stop strictly after ${limit} answers.\n- No text or explanation — only numbers.`;
+    }
+
+    // helpers
+    function numberFromIndex(i){ return (i + 1).toString(); }
+
+    function createRow(qnum, opts){
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.dataset.q = qnum;
+
+      const qn = document.createElement('div'); qn.className='qnum'; qn.textContent = qnum;
+      row.appendChild(qn);
+
+      const bubbles = document.createElement('div'); bubbles.className='bubbles';
+      for(let i=0;i<opts;i++){
+        const b = document.createElement('div');
+        b.className='bubble';
+        b.tabIndex = 0;
+        b.dataset.opt = numberFromIndex(i);
+        b.title = 'Question ' + qnum + ' - ' + b.dataset.opt;
+        b.innerHTML = '<span style="font-size:13px">' + b.dataset.opt + '</span>';
+        b.addEventListener('click', ()=> toggleBubble(b));
+        b.addEventListener('keydown', (e)=>{
+          if(e.key==='Enter' || e.key===' '){ e.preventDefault(); toggleBubble(b); }
+        });
+        bubbles.appendChild(b);
+      }
+
+      row.appendChild(bubbles);
+      const key = document.createElement('div'); key.className='key small'; key.innerHTML = '<span class="small">Selected: <strong class="sel">-</strong></span>';
+      row.appendChild(key);
+
+      // placeholder for correct answer display (hidden by default)
+      const corr = document.createElement('div'); corr.className = 'correct-answer'; corr.style.display='none'; corr.textContent = '';
+      row.appendChild(corr);
+
+      return row;
+    }
+
+    function toggleBubble(bubble){
+      const row = bubble.closest('.row');
+      row.querySelectorAll('.bubble').forEach(x=> x.classList.remove('filled'));
+      bubble.classList.add('filled');
+      updateSelected(row);
+    }
+
+    function updateSelected(row){
+      const sel = row.querySelector('.bubble.filled');
+      const holder = row.querySelector('.sel');
+      holder.textContent = sel ? sel.dataset.opt : '-';
+    }
+
+    function generate(){
+      const start = Math.max(1, parseInt(startNumInput.value) || 1);
+      const q = Math.max(1, parseInt(qCountInput.value) || 1);
+      const opts = Math.min(6, Math.max(2, parseInt(optCountInput.value) || 4));
+      sheet.innerHTML = '';
+      for(let i=0;i<q;i++) sheet.appendChild(createRow(start + i, opts));
+      // hide results when regenerating
+      resultCard.style.display = 'none';
+    }
+
+    function clearAll(){
+      sheet.querySelectorAll('.bubble.filled').forEach(b=>b.classList.remove('filled'));
+      sheet.querySelectorAll('.sel').forEach(s=> s.textContent='-');
+      // hide any correct-answer labels
+      sheet.querySelectorAll('.correct-answer').forEach(c=>{ c.style.display='none'; c.textContent=''; });
+      resultCard.style.display = 'none';
+    }
+
+    function exportCSV(){
+      const rows = [];
+      sheet.querySelectorAll('.row').forEach(r=>{
+        const q = r.dataset.q;
+        const sel = r.querySelector('.bubble.filled');
+        rows.push([q, sel ? sel.dataset.opt : '']);
+      });
+      const csv = ['Question,Answer', ...rows.map(r=>r.join(','))].join('\n');
+      const blob = new Blob([csv], {type: 'text/csv'});
+      const url = URL.createObjectURL(blob);
+      const name = fileNameInput.value.trim() || 'omr_answers';
+      const a = document.createElement('a'); a.href = url; a.download = `${name}.csv`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // new grade function: +4 correct, -1 wrong, 0 unattempted — show results in card
+    function grade(){
+      const keyText = answerKeyInput.value.trim();
+      if(!keyText){ alert('Please enter an answer key like: 1,2,3,4,...'); return; }
+      const key = keyText.split(',').map(s=>s.trim());
+
+      let correct = 0, wrong = 0, unattempted = 0;
+      let score = 0;
+      const wrongQuestions = [];
+      const wrongDetails = [];
+
+      const rows = sheet.querySelectorAll('.row');
+      rows.forEach((r, idx)=>{
+        const sel = r.querySelector('.bubble.filled');
+        const ans = sel ? sel.dataset.opt : '';
+        const expected = key[idx] || '';
+        r.style.background = '';
+        r.style.color = '';
+
+        // hide previous correct-answer label
+        const corr = r.querySelector('.correct-answer');
+        if(corr){ corr.style.display='none'; corr.textContent=''; }
+
+        if(expected){
+          if(!ans){
+            unattempted++;
+            if(corr){ corr.textContent = 'Correct: ' + expected; corr.classList.add('unattempted'); corr.style.display='block'; }
+          } else if(ans === expected){
+            correct++; score += 4; r.style.background = 'linear-gradient(90deg, rgba(223,255,228,0.7), rgba(255,255,255,0))';
+          } else {
+            wrong++; score -= 1; wrongQuestions.push(r.dataset.q);
+            wrongDetails.push("Q"+r.dataset.q+": selected "+ans+", correct "+expected);
+            r.style.background = 'linear-gradient(90deg, rgba(255,235,235,0.7), rgba(255,255,255,0))';
+            r.style.color = '#7f1d1d';
+            if(corr){ corr.textContent = 'Correct: ' + expected; corr.style.display='block'; }
+          }
+        }
+      });
+
+      const total = correct + wrong + unattempted;
+      const totalMarks = total * 4;
+
+      // populate result card
+      resTotal.textContent = total;
+      resCorrect.textContent = `${correct}  (+${correct * 4})`;
+      resWrong.textContent = `${wrong}  (-${wrong})`;
+      resUnattempted.textContent = unattempted;
+      resScore.textContent = `${score} / ${totalMarks}`;
+
+      if(wrongQuestions.length){
+        resWrongList.style.display = 'block';
+        resWrongList.textContent = 'Wrong Questions: ' + wrongQuestions.join(', ');
+      } else {
+        resWrongList.style.display = 'none';
+      }
+
+      resultCard.style.display = 'block';
+
+      // also console.log details for debugging
+      if(wrongDetails.length) console.log('Wrong details:\n' + wrongDetails.join('\n'));
+    }
+
+    // copy prompt helper
+    copyPromptBtn.addEventListener('click', async ()=>{
+      const prompt = buildSuggestedPrompt();
+      try{
+        await navigator.clipboard.writeText(prompt);
+        alert('Prompt copied to clipboard. Paste it into ChatGPT input.');
+      }catch(e){
+        alert('Copy failed. Here is the prompt:\n\n' + prompt);
+      }
+    });
+
+    // open chat + copy
+    openChatBtn.addEventListener('click', async ()=>{
+      const prompt = buildSuggestedPrompt();
+      try{ await navigator.clipboard.writeText(prompt); }catch(e){}
+      window.open('https://chat.openai.com/chat', '_blank');
+      alert('ChatGPT opened in a new tab. Prompt copied to clipboard. Paste and send.');
+    });
+
+    // init
+    generate();
+    generateBtn.addEventListener('click', generate);
+    clearBtn.addEventListener('click', clearAll);
+    exportBtn.addEventListener('click', exportCSV);
+    printBtn.addEventListener('click', ()=> window.print());
+    gradeBtn.addEventListener('click', grade);
+  </script>
+</body>
+</html>
